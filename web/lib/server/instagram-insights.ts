@@ -269,7 +269,9 @@ async function mediaMetrics(
     if (!firstError && "error" in result) firstError = result.error;
   }
 
-  return firstError ? { ...merged, insightsError: firstError } : merged;
+  return firstError
+    ? { ...merged, insightsError: friendlyMediaError(firstError) }
+    : merged;
 }
 
 function mediaFormat(
@@ -300,6 +302,21 @@ function friendlyError(error: InstagramApiError): string {
     return "Faltam permissões na conta (instagram_basic / pages_read_engagement). Reconecte o Instagram.";
   }
   return `A Meta recusou a leitura: ${error.message}`;
+}
+
+/** Erros de mídia que não são falha nossa: a Meta só mede depois de audiência. */
+function friendlyMediaError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("not enough viewers")) {
+    return "A Meta só libera insights depois que a publicação tem visualizações.";
+  }
+  if (lower.includes("does not have permission")) {
+    return "O token atual não tem permissão de insights. Reconecte o Instagram.";
+  }
+  if (lower.includes("unsupported")) {
+    return "Este formato não expõe esse conjunto de métricas na Graph API.";
+  }
+  return message;
 }
 
 /**

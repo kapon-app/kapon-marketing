@@ -98,6 +98,12 @@ Permissões usadas pelo conector:
 > API responde `(#10) Application does not have permission for this action` e a
 > página Relatórios mostra “—” nas colunas de insight. Ao adicionar o escopo, é
 > preciso **reconectar** o Instagram para o token novo nascer com a permissão.
+>
+> **Conta nova não tem insight.** Mesmo com o escopo certo, a Meta responde
+> `(#10) Not enough viewers for the media to show insights` enquanto a publicação
+> não tem visualizações. Não é falha do conector: a conta `@kapon_app` começou com
+> 0 seguidores e 0 posts, então alcance e interações vêm `0` até existir audiência.
+> O painel mostra esse motivo no item, em vez de esconder a métrica.
 
 > **Atenção aos escopos.** O app `Kapon Marketing` usa o produto **API do
 > Instagram com Login do Facebook**. Nesse caminho os escopos são os da lista
