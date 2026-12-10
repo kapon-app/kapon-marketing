@@ -235,10 +235,19 @@ export async function runRemoteMutations(
       { mutateOperations },
       validateOnly,
     );
+
+    // A resposta segue a ordem das operações enviadas. Guardar o resourceName
+    // real (em vez do ID temporário negativo) é o que permite pausar, editar
+    // ou remover a campanha depois.
+    const resourceNames = extractResourceNames(response);
+    let cursor = 0;
     for (const mutation of batched) {
+      const count = mutation.batch?.length ?? 0;
+      const firstName = resourceNames[cursor];
+      cursor += count;
       resultsById.set(mutation, {
         label: mutation.label,
-        externalId: mutation.externalId,
+        externalId: firstName ?? mutation.externalId,
         response,
       });
     }
@@ -254,12 +263,26 @@ export async function runRemoteMutations(
     );
     resultsById.set(mutation, {
       label: mutation.label,
-      externalId: mutation.externalId,
+      externalId: extractResourceNames(response)[0] ?? mutation.externalId,
       response,
     });
   }
 
   return mutations.map((mutation) => resultsById.get(mutation)!);
+}
+
+function extractResourceNames(response: unknown): string[] {
+  if (!response || typeof response !== "object") return [];
+  const results = (response as { results?: unknown }).results;
+  if (!Array.isArray(results)) return [];
+
+  return results
+    .map((result) => {
+      if (!result || typeof result !== "object") return undefined;
+      const name = (result as { resourceName?: unknown }).resourceName;
+      return typeof name === "string" ? name : undefined;
+    })
+    .filter((name): name is string => Boolean(name));
 }
 
 /**
@@ -280,11 +303,14 @@ async function ensureUniqueCampaignNames(
     .filter((create): create is { name?: string } => Boolean(create));
 
   for (const create of creates) {
-    const base = String(create.name ?? "").trim();
-    if (!base) continue;
+    // Normaliza sufixos deixados por tentativas anteriores ("· 2", "· 3 · 2")
+    // para não acumular numeração a cada retry.
+    const raw = String(create.name ?? "").trim();
+    if (!raw) continue;
+    const base = raw.replace(/(?:\s*·\s*\d+)+$/u, "").trim() || raw;
 
     let candidate = base;
-    for (let suffix = 2; suffix <= 6; suffix += 1) {
+    for (let suffix = 2; suffix <= 99; suffix += 1) {
       if (!(await campaignNameInUse(config, candidate))) break;
       candidate = `${base} · ${suffix}`;
     }
@@ -308,6 +334,23 @@ async function campaignNameInUse(
     // continua sendo a fonte da verdade.
     return false;
   }
+}
+
+/**
+ * Consulta somente leitura na conta configurada (GOOGLE_ADS_*).
+ * Usada pela página de campanhas e por diagnósticos.
+ */
+export async function queryGoogleAds<T = Record<string, unknown>>(
+  query: string,
+): Promise<T[]> {
+  const config = getGoogleAdsConfig();
+  if (config.missing.length > 0) {
+    throw new Error(`Credenciais ausentes: ${config.missing.join(", ")}`);
+  }
+  const response = (await googleAdsSearch(config, { query })) as {
+    results?: T[];
+  };
+  return response.results ?? [];
 }
 
 async function googleAdsSearch(
@@ -891,7 +934,15 @@ function accessLevelHint(raw: string): string | undefined {
   return undefined;
 }
 
+const accessTokenCache = new Map<string, { token: string; expiresAt: number }>();
+
 async function getAccessToken(config: GoogleAdsConfig): Promise<string> {
+  const cacheKey = `${config.clientId}:${config.refreshToken}`;
+  const cached = accessTokenCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now() + 60_000) {
+    return cached.token;
+  }
+
   const response = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -926,6 +977,16 @@ async function getAccessToken(config: GoogleAdsConfig): Promise<string> {
   if (typeof token !== "string" || !token) {
     throw new Error("OAuth Google não retornou access_token.");
   }
+
+  const expiresIn =
+    parsed && typeof parsed === "object" && "expires_in" in parsed
+      ? Number((parsed as { expires_in?: unknown }).expires_in)
+      : NaN;
+  accessTokenCache.set(cacheKey, {
+    token,
+    expiresAt:
+      Date.now() + (Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn : 3600) * 1000,
+  });
 
   return token;
 }

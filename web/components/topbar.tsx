@@ -13,11 +13,14 @@ const titles: Record<string, string> = {
   "/historico": "Histórico",
 };
 
+/** Rotas que ainda exibem números ilustrativos, não medidos. */
+const mockRoutes = new Set(["/google-ads", "/relatorios", "/guardrails"]);
+
 /**
  * Parte visual da topbar, sem hooks — usada como fallback estático do
  * `<Suspense>` enquanto o título baseado na rota carrega.
  */
-export function TopbarView({ title }: { title: string }) {
+export function TopbarView({ title, mock = false }: { title: string; mock?: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/80 backdrop-blur">
       <div className="flex h-14 items-center gap-3 px-4 sm:px-6 lg:px-8">
@@ -35,9 +38,11 @@ export function TopbarView({ title }: { title: string }) {
         </div>
 
         <div className="ml-auto flex items-center gap-2 sm:gap-3">
-          <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200 sm:inline">
-            Protótipo · dados mockados
-          </span>
+          {mock ? (
+            <span className="hidden rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200 sm:inline">
+              Demonstração · números ilustrativos
+            </span>
+          ) : null}
           <button
             type="button"
             className="relative flex h-9 w-9 items-center justify-center rounded-full text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
@@ -59,5 +64,5 @@ export function Topbar() {
   const pathname = usePathname();
   const isDetail = pathname.startsWith("/proposals/");
   const title = isDetail ? "Detalhe da proposta" : titles[pathname] ?? "Propostas";
-  return <TopbarView title={title} />;
+  return <TopbarView title={title} mock={mockRoutes.has(pathname)} />;
 }

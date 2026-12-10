@@ -42,10 +42,10 @@ export default function GoogleAdsPage() {
         </div>
 
         <Link
-          href="/proposals/P-1042"
+          href="/campanhas"
           className="inline-flex items-center gap-1.5 rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-zinc-700"
         >
-          Revisar proposta de lançamento
+          Ver campanhas reais
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -118,11 +118,11 @@ export default function GoogleAdsPage() {
       <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-xs font-semibold text-amber-900">
-            Leitura do período · alta temporada
+            Cenário de planejamento · alta temporada
           </span>
           <span className="text-[11px] text-amber-800">
-            A procura por passeios cresce 41% em dez–fev. A conta perde 28% das
-            impressões por orçamento — o ajuste de +14% está na Inbox (P-1039).
+            Tela ilustrativa. A conta de teste ainda não tem volume; os números
+            reais aparecem em Campanhas.
           </span>
         </div>
       </div>
@@ -136,8 +136,9 @@ export default function GoogleAdsPage() {
       />
 
       <p className="text-[11px] text-zinc-400">
-        Protótipo com dados mockados. A conexão real usará a Google Ads API com
-        OAuth, projeto no Google Cloud e dry-run antes de qualquer escrita.
+        Números ilustrativos de planejamento. A conta real está em Campanhas; a
+        ingestão de métricas desta visão virá depois que a conta de teste receber
+        volume.
       </p>
     </div>
   );

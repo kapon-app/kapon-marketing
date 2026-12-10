@@ -3,8 +3,10 @@
 Documento da camada de execução do protótipo. Explica como a aprovação de uma proposta vira
 uma execução, como o adaptador Google Ads funciona e o que falta para operar de verdade.
 
-> **Estado atual:** a demo roda em `simulate` por padrão. Nenhuma chamada é enviada ao Google
-> sem `GOOGLE_ADS_MODE` explicitamente configurado e credenciais válidas.
+> **Estado atual em produção:** `GOOGLE_ADS_MODE=live` apontando para a conta de teste
+> `742-637-2697` (MCC `309-023-2805`). A conta real `133-198-9909` continua bloqueada por
+> `CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION` até o Explorer access ser aprovado. Campanhas
+> criadas nascem `PAUSED`, então o modo live não gera gasto.
 
 ---
 
@@ -44,8 +46,8 @@ Modos `validate`/`live` exigem, no mínimo:
 GOOGLE_ADS_CLIENT_ID=...
 GOOGLE_ADS_CLIENT_SECRET=...
 GOOGLE_ADS_REFRESH_TOKEN=...
-GOOGLE_ADS_CUSTOMER_ID=1331989909
-# GOOGLE_ADS_LOGIN_CUSTOMER_ID=...  # se a conta estiver sob uma MCC
+GOOGLE_ADS_CUSTOMER_ID=7426372697
+GOOGLE_ADS_LOGIN_CUSTOMER_ID=3090232805
 # GOOGLE_ADS_API_VERSION=v26        # padrão atual
 # GOOGLE_ADS_LOCATION_IDS=...       # geoTargetConstants; obrigatório para criar campanha
 # GOOGLE_ADS_LANGUAGE_ID=1014       # Português
@@ -62,6 +64,25 @@ GOOGLE_ADS_CUSTOMER_ID=1331989909
 
 Copie `.env.example` para `.env.local`. Variáveis ausentes aparecem como falha na checagem
 `credentials` e a execução retorna `FAILED` sem tocar na conta.
+
+### Leitura da conta (página Campanhas)
+
+`/campanhas` e `GET /api/campaigns` leem a conta em modo somente leitura
+(`lib/server/google-ads-read.ts`), sem `mutate`:
+
+- campanhas, status, verba e canal;
+- contagem de grupos de anúncio;
+- impressões, cliques, custo e conversões dos últimos 7 dias.
+
+Sem credenciais ou com a API fora, a página mostra o erro real em vez de números fictícios.
+A aba `/google-ads` continua sendo uma visão ilustrativa de planejamento.
+
+Ao criar campanha, o adaptador:
+
+- renomeia com sufixo (`· 2`, `· 3`…) quando já existe campanha ativa/pausada com o mesmo
+  nome, normalizando sufixos antigos para não acumular;
+- grava o `resourceName` real devolvido pela API em `externalIds` — é o ID usado depois para
+  pausar, editar ou remover.
 
 ### Acesso do projeto no Google Cloud
 
