@@ -26,11 +26,7 @@ function failure(caught: unknown): Response {
   }
   console.error("[assets] falha ao anexar ativo", caught);
   return json(
-    {
-      error: "ASSET_UPLOAD_FAILED",
-      message: "Não foi possível salvar o ativo.",
-      detail: caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught),
-    },
+    { error: "ASSET_UPLOAD_FAILED", message: "Não foi possível salvar o ativo." },
     500,
   );
 }

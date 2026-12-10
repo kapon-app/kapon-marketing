@@ -101,8 +101,6 @@ export async function saveAsset(file: File): Promise<StoredAsset> {
     );
   }
 
-  ensureDir();
-
   const id = randomBytes(12).toString("hex");
   const fileName = `${id}.${ext}`;
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -141,6 +139,7 @@ export async function saveAsset(file: File): Promise<StoredAsset> {
     };
   }
 
+  ensureDir();
   writeFileSync(/* turbopackIgnore: true */ path.join(ASSET_DIR, fileName), buffer, {
     mode: 0o600,
   });
