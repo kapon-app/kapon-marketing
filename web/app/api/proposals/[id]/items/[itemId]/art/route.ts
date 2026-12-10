@@ -67,9 +67,14 @@ export async function POST(request: Request, context: Params) {
   try {
     const item = await loadItem(id, itemId);
     const image = contentCard(item);
-    const buffer = Buffer.from(await image.arrayBuffer());
-    const file = new File([buffer], `${item.id.toLowerCase()}.png`, {
-      type: "image/png",
+    const png = Buffer.from(await image.arrayBuffer());
+
+    // A API de publicação do Instagram aceita JPEG; o card nasce PNG.
+    const { default: sharp } = await import("sharp");
+    const jpeg = await sharp(png).jpeg({ quality: 90, mozjpeg: true }).toBuffer();
+
+    const file = new File([jpeg], `${item.id.toLowerCase()}.jpg`, {
+      type: "image/jpeg",
     });
 
     const asset = await saveAsset(file);
