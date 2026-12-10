@@ -5,7 +5,7 @@ import {
   type ContentFocus,
 } from "./content-generator";
 import { executeProposal, getProposalExecutionMode } from "./execution";
-import { readStateText, writeStateText } from "./state-storage";
+import { readStateText, withStateLock, writeStateText } from "./state-storage";
 import type { Proposal } from "@/lib/types";
 import type {
   ContentPublication,
@@ -70,7 +70,7 @@ export interface CreateContentProposalInput {
  * Cria um novo ciclo orgânico a partir do gerador editorial. A proposta entra
  * como PENDING e passa pelo mesmo fluxo de aprovação/execução das demais.
  */
-export async function createContentProposal(
+async function createContentProposalUnlocked(
   input: CreateContentProposalInput = {},
 ): Promise<StoredProposal> {
   const state = await loadState();
@@ -151,7 +151,7 @@ export async function getSocialConnection(
 }
 
 /** Salva (ou substitui) a conexão de uma plataforma. O token já chega cifrado. */
-export async function upsertSocialConnection(
+async function upsertSocialConnectionUnlocked(
   connection: SocialConnection,
 ): Promise<SocialConnection> {
   const state = await loadState();
@@ -163,7 +163,7 @@ export async function upsertSocialConnection(
   return connection;
 }
 
-export async function removeSocialConnection(
+async function removeSocialConnectionUnlocked(
   platform: SocialPlatform,
 ): Promise<boolean> {
   const state = await loadState();
@@ -181,7 +181,7 @@ export async function removeSocialConnection(
  * precisa existir no calendário — assim o link real fica ligado ao pacote
  * aprovado, e não a uma planilha paralela.
  */
-export async function recordPublication(
+async function recordPublicationUnlocked(
   input: PublicationInput,
 ): Promise<{ publication: ContentPublication; proposal: StoredProposal }> {
   const state = await loadState();
@@ -272,7 +272,7 @@ export async function recordPublication(
  * Anexa (ou remove) a mídia final de um item do calendário. É o `assetUrl` que
  * a publicação via API usa: a plataforma baixa o arquivo dessa URL.
  */
-export async function setItemAssetUrl(input: {
+async function setItemAssetUrlUnlocked(input: {
   proposalId: string;
   itemId: string;
   assetUrl: string | null;
@@ -330,7 +330,7 @@ export async function setItemAssetUrl(input: {
   return { proposal, previousUrl };
 }
 
-export async function decideProposal(
+async function decideProposalUnlocked(
   input: DecisionInput,
 ): Promise<DecisionResult> {
   const state = await loadState();
@@ -649,4 +649,43 @@ function toStoredProposal(proposal: Proposal, now: number): StoredProposal {
 
 async function persist(state: StoreState): Promise<void> {
   await writeStateText(`${JSON.stringify(state, null, 2)}\n`);
+}
+
+// Mutações passam pelo lock: ler → alterar → gravar não pode se sobrepor.
+// A aprovação fica dentro do lock de propósito — evita publicar duas vezes.
+export function createContentProposal(
+  input: CreateContentProposalInput = {},
+): Promise<StoredProposal> {
+  return withStateLock(() => createContentProposalUnlocked(input));
+}
+
+export function upsertSocialConnection(
+  connection: SocialConnection,
+): Promise<SocialConnection> {
+  return withStateLock(() => upsertSocialConnectionUnlocked(connection));
+}
+
+export function removeSocialConnection(
+  platform: SocialPlatform,
+): Promise<boolean> {
+  return withStateLock(() => removeSocialConnectionUnlocked(platform));
+}
+
+export function recordPublication(
+  input: PublicationInput,
+): Promise<{ publication: ContentPublication; proposal: StoredProposal }> {
+  return withStateLock(() => recordPublicationUnlocked(input));
+}
+
+export function setItemAssetUrl(input: {
+  proposalId: string;
+  itemId: string;
+  assetUrl: string | null;
+  actor?: string;
+}): Promise<{ proposal: StoredProposal; previousUrl?: string }> {
+  return withStateLock(() => setItemAssetUrlUnlocked(input));
+}
+
+export function decideProposal(input: DecisionInput): Promise<DecisionResult> {
+  return withStateLock(() => decideProposalUnlocked(input));
 }
