@@ -5,7 +5,7 @@ import {
   type ContentFocus,
 } from "./content-generator";
 import { executeProposal, getProposalExecutionMode } from "./execution";
-import { readStateText, withStateLock, writeStateText } from "./state-storage";
+import { backupStateText, readStateText, withStateLock, writeStateText } from "./state-storage";
 import type { Proposal } from "@/lib/types";
 import type {
   ContentPublication,
@@ -567,31 +567,44 @@ function formatNow(): string {
 }
 
 async function loadState(): Promise<StoreState> {
+  let text: string | null;
+
   try {
-    const text = await readStateText();
-    if (text) {
-      const parsed = JSON.parse(text) as StoreState;
-      if (
-        parsed?.schemaVersion === SCHEMA_VERSION &&
-        Array.isArray(parsed.proposals) &&
-        Array.isArray(parsed.executions)
-      ) {
-        let changed = false;
-        if (!Array.isArray(parsed.publications)) {
-          parsed.publications = [];
-          changed = true;
-        }
-        if (!Array.isArray(parsed.connections)) {
-          parsed.connections = [];
-          changed = true;
-        }
-        const merged = mergeMissingSeeds(parsed);
-        if (merged.changed || changed) await persist(merged.state);
-        return merged.state;
-      }
-    }
+    text = await readStateText();
   } catch {
-    // Estado corrompido ou inacessível: recria a partir do seed.
+    // Nunca semear por cima de uma leitura que falhou: o estado real pode
+    // existir e uma sobrescrita apagaria propostas, conexões e histórico.
+    throw new Error("STATE_READ_FAILED");
+  }
+
+  if (text) {
+    let parsed: StoreState;
+    try {
+      parsed = JSON.parse(text) as StoreState;
+    } catch {
+      throw new Error("STATE_CORRUPT");
+    }
+
+    if (
+      parsed?.schemaVersion !== SCHEMA_VERSION ||
+      !Array.isArray(parsed.proposals) ||
+      !Array.isArray(parsed.executions)
+    ) {
+      throw new Error("STATE_INVALID");
+    }
+
+    let changed = false;
+    if (!Array.isArray(parsed.publications)) {
+      parsed.publications = [];
+      changed = true;
+    }
+    if (!Array.isArray(parsed.connections)) {
+      parsed.connections = [];
+      changed = true;
+    }
+    const merged = mergeMissingSeeds(parsed);
+    if (merged.changed || changed) await persist(merged.state);
+    return merged.state;
   }
 
   const seeded = seedState();
@@ -648,7 +661,9 @@ function toStoredProposal(proposal: Proposal, now: number): StoredProposal {
 }
 
 async function persist(state: StoreState): Promise<void> {
-  await writeStateText(`${JSON.stringify(state, null, 2)}\n`);
+  const json = `${JSON.stringify(state, null, 2)}\n`;
+  await writeStateText(json);
+  await backupStateText(json);
 }
 
 // Mutações passam pelo lock: ler → alterar → gravar não pode se sobrepor.

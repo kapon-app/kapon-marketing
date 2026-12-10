@@ -48,7 +48,11 @@ export async function readStateText(): Promise<string | null> {
     const response = await fetch(`${url}?ts=${Date.now()}`, {
       cache: "no-store",
     });
-    if (!response.ok) return null;
+    // Falha de leitura NÃO é "estado vazio": quem chama precisa saber a
+    // diferença para não semear por cima do estado real.
+    if (!response.ok) {
+      throw new Error(`STATE_READ_FAILED:${response.status}`);
+    }
     return response.text();
   }
 
@@ -142,5 +146,38 @@ export async function withStateLock<T>(fn: () => Promise<T>): Promise<T> {
   } finally {
     const { del } = await import("@vercel/blob");
     await del(LOCK_PATH).catch(() => undefined);
+  }
+}
+
+/**
+ * Cópia de cada versão gravada, em `state/history/`. O estado é um arquivo
+ * único: se uma gravação ruim passar, a versão anterior continua disponível.
+ * Mantém as 20 mais recentes. Falha de backup nunca derruba a operação.
+ */
+const BACKUP_PREFIX = "state/history/";
+const BACKUP_LIMIT = 20;
+
+export async function backupStateText(json: string): Promise<void> {
+  if (!blobEnabled()) return;
+
+  try {
+    const { put, list, del } = await import("@vercel/blob");
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    await put(`${BACKUP_PREFIX}kapon-state-${stamp}.json`, json, {
+      access: "public",
+      addRandomSuffix: false,
+      allowOverwrite: true,
+      contentType: "application/json",
+    });
+
+    const { blobs } = await list({ prefix: BACKUP_PREFIX, limit: 100 });
+    const ordered = [...blobs].sort(
+      (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime(),
+    );
+    for (const old of ordered.slice(BACKUP_LIMIT)) {
+      await del(old.url).catch(() => undefined);
+    }
+  } catch (error) {
+    console.error("[state] falha ao gravar backup", error);
   }
 }
