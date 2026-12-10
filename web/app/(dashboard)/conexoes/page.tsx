@@ -281,14 +281,22 @@ async function ConnectionsContent({
                     ))}
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-zinc-100 pt-3">
+                  <div className="flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
                     <span className="text-[11px] text-zinc-500">
                       conectado em {formatDate(connected.connectedAt)}
                     </span>
-                    <DisconnectButton
-                      platform={provider.platform}
-                      label={name}
-                    />
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={`/api/connections/${provider.platform}/start`}
+                        className="rounded-lg border border-zinc-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-zinc-700 transition-colors hover:bg-zinc-50"
+                      >
+                        Reconectar
+                      </a>
+                      <DisconnectButton
+                        platform={provider.platform}
+                        label={name}
+                      />
+                    </div>
                   </div>
                 </div>
               ) : (

@@ -88,9 +88,16 @@ Permissões usadas pelo conector:
 
 - `instagram_basic`
 - `instagram_content_publish`
+- `instagram_manage_insights`
 - `pages_show_list`
 - `pages_read_engagement`
 - `business_management`
+
+> **Insights.** `instagram_manage_insights` é o escopo que libera alcance,
+> visitas ao perfil, cliques no site, salvos e compartilhamentos. Sem ele a Graph
+> API responde `(#10) Application does not have permission for this action` e a
+> página Relatórios mostra “—” nas colunas de insight. Ao adicionar o escopo, é
+> preciso **reconectar** o Instagram para o token novo nascer com a permissão.
 
 > **Atenção aos escopos.** O app `Kapon Marketing` usa o produto **API do
 > Instagram com Login do Facebook**. Nesse caminho os escopos são os da lista
@@ -345,7 +352,7 @@ exatamente quais foram recusados.
 | Publicar no Instagram | conta admin/testadora do app **ou** App Review | já funciona para `@kapon_app`; review só para terceiros |
 | Publicar no TikTok | auditoria Content Posting + domínio verificado | bloqueia `live` |
 | URL pública do ativo | painel publicado em HTTPS | sem isso a API não baixa a mídia |
-| Métricas de alcance | permissões de insights | painel ainda usa dados mockados |
+| Métricas de alcance | `instagram_manage_insights` + reconectar | Relatórios lê a Graph API; sem o escopo, a coluna fica “—” |
 | Impulsionar posts | Meta Ads/TikTok Ads | fase 2 |
 
 Enquanto as aprovações não saem, o modo `manual` mantém a operação completa:

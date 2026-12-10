@@ -14,7 +14,7 @@ const titles: Record<string, string> = {
 };
 
 /** Rotas que ainda exibem números ilustrativos, não medidos. */
-const mockRoutes = new Set(["/google-ads", "/relatorios", "/guardrails"]);
+const mockRoutes = new Set(["/google-ads", "/guardrails"]);
 
 /**
  * Parte visual da topbar, sem hooks — usada como fallback estático do
