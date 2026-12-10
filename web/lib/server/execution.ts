@@ -329,8 +329,8 @@ async function executeOrganicProposal(
       publishChecks.push({
         key: `asset-${item.id}`,
         label: `Publicação · ${item.id}`,
-        status: "fail",
-        detail: `Item sem assetUrl público; a API baixa a mídia por URL.`,
+        status: "warn",
+        detail: `Item sem mídia final; envie o ativo para publicar por API.`,
       });
       continue;
     }
