@@ -219,6 +219,11 @@ export async function runRemoteMutations(
 ): Promise<Array<{ label: string; externalId: string; response: unknown }>> {
   const resultsById = new Map<RemoteMutation, { label: string; externalId: string; response: unknown }>();
 
+  // O Google Ads recusa duas campanhas ativas/pausadas com o mesmo nome.
+  // Renomeia a criação (sufixo numérico) antes de enviar, sem tocar nos IDs
+  // temporários que amarram o resto do lote.
+  await ensureUniqueCampaignNames(config, mutations);
+
   // IDs temporários só existem dentro de um mesmo request: a criação da
   // campanha inteira vai em um único `googleAds:mutate`.
   const batched = mutations.filter((mutation) => (mutation.batch?.length ?? 0) > 0);
@@ -257,8 +262,97 @@ export async function runRemoteMutations(
   return mutations.map((mutation) => resultsById.get(mutation)!);
 }
 
-/** Operações abstratas derivadas do diff (mesma regra usada em execution.ts). */
-function planCampaignCreation(
+/**
+ * Renomeia a campanha criada quando já existe outra ativa/pausada com o mesmo
+ * nome. O Google Ads rejeita nomes duplicados com DUPLICATE_CAMPAIGN_NAME.
+ */
+async function ensureUniqueCampaignNames(
+  config: GoogleAdsConfig,
+  mutations: RemoteMutation[],
+): Promise<void> {
+  const creates = mutations
+    .flatMap((mutation) => mutation.batch ?? [])
+    .map(
+      (operation) =>
+        (operation as { campaignOperation?: { create?: { name?: string } } })
+          .campaignOperation?.create,
+    )
+    .filter((create): create is { name?: string } => Boolean(create));
+
+  for (const create of creates) {
+    const base = String(create.name ?? "").trim();
+    if (!base) continue;
+
+    let candidate = base;
+    for (let suffix = 2; suffix <= 6; suffix += 1) {
+      if (!(await campaignNameInUse(config, candidate))) break;
+      candidate = `${base} · ${suffix}`;
+    }
+
+    create.name = candidate;
+  }
+}
+
+async function campaignNameInUse(
+  config: GoogleAdsConfig,
+  name: string,
+): Promise<boolean> {
+  const escaped = name.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  try {
+    const response = (await googleAdsSearch(config, {
+      query: `SELECT campaign.id FROM campaign WHERE campaign.name = '${escaped}' AND campaign.status IN ('ENABLED','PAUSED') LIMIT 1`,
+    })) as { results?: unknown[] };
+    return (response.results?.length ?? 0) > 0;
+  } catch {
+    // Se a consulta falhar, segue com o nome original: o erro do mutate
+    // continua sendo a fonte da verdade.
+    return false;
+  }
+}
+
+async function googleAdsSearch(
+  config: GoogleAdsConfig,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  if (config.missing.length > 0) {
+    throw new Error(`Credenciais ausentes: ${config.missing.join(", ")}`);
+  }
+
+  const token = await getAccessToken(config);
+  const response = await fetch(
+    `https://googleads.googleapis.com/${config.apiVersion}/customers/${config.customerId}/googleAds:search`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        ...(config.developerToken ? { "developer-token": config.developerToken } : {}),
+        ...(config.loginCustomerId
+          ? { "login-customer-id": config.loginCustomerId }
+          : {}),
+      },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    },
+  );
+
+  const text = await response.text();
+  let parsed: unknown = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = text;
+  }
+
+  if (!response.ok) {
+    const message = extractErrorMessage(parsed) ?? text.slice(0, 240);
+    throw new Error(`Google Ads API ${response.status} (search): ${message}`);
+  }
+
+  return parsed;
+}
+
+/** Operações abstratas derivadas do diff (mesma regra usada em execution.ts). */function planCampaignCreation(
   proposal: Proposal,
   plan: NonNullable<Proposal["google"]>,
   config: GoogleAdsConfig,

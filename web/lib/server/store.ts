@@ -345,7 +345,7 @@ export async function decideProposal(
     throw new DecisionError("INVALID_ACTION", 400, "Ação inválida.");
   }
 
-  await assertPending(proposal, state);
+  await assertApprovable(proposal, state);
 
   const failedChecks = proposal.checks.filter((check) => check.status === "fail");
   if (failedChecks.length > 0) {
@@ -456,6 +456,29 @@ async function assertPending(
     await persist(state);
     throw new DecisionError("EXPIRED", 410, "Proposta expirada; regenere antes de decidir.");
   }
+}
+
+/**
+ * Aprovar é permitido para propostas pendentes e para propostas cuja última
+ * execução falhou — uma falha de API/rede precisa poder ser tentada de novo
+ * sem regenerar a proposta inteira.
+ */
+async function assertApprovable(
+  proposal: StoredProposal,
+  state: StoreState,
+): Promise<void> {
+  if (proposal.status === "EXECUTION_FAILED") {
+    if (new Date(proposal.expiresAt).getTime() < Date.now()) {
+      proposal.status = "EXPIRED";
+      proposal.updatedAt = new Date().toISOString();
+      appendAudit(proposal, "sistema", "Proposta expirada", "SLA de aprovação estourado");
+      await persist(state);
+      throw new DecisionError("EXPIRED", 410, "Proposta expirada; regenere antes de decidir.");
+    }
+    return;
+  }
+
+  await assertPending(proposal, state);
 }
 
 function appendAudit(
