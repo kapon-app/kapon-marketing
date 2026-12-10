@@ -27,6 +27,8 @@ export interface InstagramMediaRow {
   saved: number | null;
   shares: number | null;
   interactions: number | null;
+  /** Motivo devolvido pela Meta quando os insights daquele item falham. */
+  insightsError?: string;
   publication?: { proposalId: string; itemId: string };
 }
 
@@ -176,49 +178,98 @@ async function accountMetric(
   }
 }
 
+type MediaInsightFields = Pick<
+  InstagramMediaRow,
+  "reach" | "saved" | "shares" | "interactions"
+> & { insightsError?: string };
+
+const EMPTY_INSIGHTS: MediaInsightFields = {
+  reach: null,
+  saved: null,
+  shares: null,
+  interactions: null,
+};
+
+const INSIGHT_KEYS = {
+  reach: "reach",
+  saved: "saved",
+  shares: "shares",
+  total_interactions: "interactions",
+} as const;
+
+function collectInsights(payload: InsightPayload): MediaInsightFields {
+  const byName = new Map(
+    (payload.data ?? []).map((datum) => [
+      datum.name ?? "",
+      sumInsight({ data: [datum] }),
+    ]),
+  );
+  const read = (metric: keyof typeof INSIGHT_KEYS) =>
+    byName.get(metric) ?? null;
+
+  return {
+    reach: read("reach"),
+    saved: read("saved"),
+    shares: read("shares"),
+    interactions: read("total_interactions"),
+  };
+}
+
+/**
+ * Insights de uma publicação. A Meta recusa o lote inteiro quando um único
+ * metric não serve para aquele tipo de mídia, então o fallback busca métrica
+ * por métrica — assim um campo indisponível não apaga os demais.
+ */
 async function mediaMetrics(
   token: string,
   mediaId: string,
   isStory: boolean,
-): Promise<Pick<InstagramMediaRow, "reach" | "saved" | "shares" | "interactions">> {
-  const metrics = isStory
-    ? "reach,shares,total_interactions"
-    : "reach,saved,shares,total_interactions";
-
-  const collect = (payload: InsightPayload) => {
-    const byName = new Map(
-      (payload.data ?? []).map((datum) => [
-        datum.name ?? "",
-        sumInsight({ data: [datum] }),
-      ]),
-    );
-    return {
-      reach: byName.get("reach") ?? null,
-      saved: byName.get("saved") ?? null,
-      shares: byName.get("shares") ?? null,
-      interactions: byName.get("total_interactions") ?? null,
-    };
-  };
+): Promise<MediaInsightFields> {
+  const metricList = (
+    isStory
+      ? ["reach", "shares", "total_interactions"]
+      : ["reach", "saved", "shares", "total_interactions"]
+  ) as Array<keyof typeof INSIGHT_KEYS>;
 
   try {
     const payload = await graphGet<InsightPayload>(
       `/${mediaId}/insights`,
-      { metric: metrics },
+      { metric: metricList.join(",") },
       token,
     );
-    return collect(payload);
+    return collectInsights(payload);
   } catch {
-    try {
-      const payload = await graphGet<InsightPayload>(
-        `/${mediaId}/insights`,
-        { metric: "reach" },
-        token,
-      );
-      return { ...collect(payload), saved: null, shares: null, interactions: null };
-    } catch {
-      return { reach: null, saved: null, shares: null, interactions: null };
-    }
+    // segue para a leitura individual
   }
+
+  const results = await Promise.all(
+    metricList.map(async (metric) => {
+      try {
+        const payload = await graphGet<InsightPayload>(
+          `/${mediaId}/insights`,
+          { metric },
+          token,
+        );
+        return { metric, value: collectInsights(payload)[INSIGHT_KEYS[metric]] };
+      } catch (error) {
+        return {
+          metric,
+          value: null,
+          error: error instanceof Error ? error.message : "falha",
+        };
+      }
+    }),
+  );
+
+  const merged: MediaInsightFields = { ...EMPTY_INSIGHTS };
+  let firstError: string | undefined;
+
+  for (const result of results) {
+    merged[INSIGHT_KEYS[result.metric]] = result.value ?? null;
+    if (!firstError && "error" in result) firstError = result.error;
+  }
+
+  return firstError ? { ...merged, insightsError: firstError } : merged;
 }
 
 function mediaFormat(
@@ -358,7 +409,7 @@ export async function readInstagramReport(): Promise<InstagramReport> {
       const format = mediaFormat(item.media_type, item.media_product_type);
       const insights = id
         ? await mediaMetrics(token, id, format === "Stories")
-        : { reach: null, saved: null, shares: null, interactions: null };
+        : EMPTY_INSIGHTS;
       const publication = byUrl.get(normalizeUrl(item.permalink));
 
       return {

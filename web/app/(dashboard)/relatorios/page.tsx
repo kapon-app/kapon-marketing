@@ -108,6 +108,14 @@ async function ReportsContent() {
                 <span>Alcance {metric(story.reach)}</span>
                 <span>Compart. {metric(story.shares)}</span>
                 <span>Interações {metric(story.interactions)}</span>
+                {story.insightsError ? (
+                  <span
+                    className="text-[10px] text-amber-600"
+                    title={story.insightsError}
+                  >
+                    insights indisponíveis
+                  </span>
+                ) : null}
                 {story.permalink ? (
                   <a
                     href={story.permalink}
@@ -190,6 +198,14 @@ function MediaRow({ item }: { item: InstagramMediaRow }) {
             ? `Kapon · ${item.publication.proposalId} · ${item.publication.itemId}`
             : "manual"}
         </p>
+        {item.insightsError ? (
+          <p
+            className="mt-0.5 truncate text-[10px] text-amber-600"
+            title={item.insightsError}
+          >
+            insights indisponíveis: {item.insightsError}
+          </p>
+        ) : null}
       </td>
       <td className="px-4 py-3">
         <span className="inline-flex rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-600 ring-1 ring-inset ring-zinc-200">
