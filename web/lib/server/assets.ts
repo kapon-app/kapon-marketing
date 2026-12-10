@@ -109,12 +109,28 @@ export async function saveAsset(file: File): Promise<StoredAsset> {
 
   if (blobEnabled()) {
     const { put } = await import("@vercel/blob");
-    const blob = await put(`assets/${fileName}`, buffer, {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: file.type,
-    });
+    let blob: { url: string };
+    try {
+      blob = await put(`assets/${fileName}`, buffer, {
+        access: "public",
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: file.type,
+      });
+    } catch (caught) {
+      console.error("[assets] falha ao gravar no Vercel Blob", {
+        fileName,
+        bytes: buffer.byteLength,
+        storeId: process.env.BLOB_STORE_ID ?? null,
+        hasToken: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+        cause: caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught),
+      });
+      throw new AssetError(
+        "ASSET_STORAGE_FAILED",
+        502,
+        "O armazenamento de ativos recusou o arquivo.",
+      );
+    }
 
     return {
       id,
