@@ -273,16 +273,38 @@ export async function runRemoteMutations(
 
 function extractResourceNames(response: unknown): string[] {
   if (!response || typeof response !== "object") return [];
-  const results = (response as { results?: unknown }).results;
-  if (!Array.isArray(results)) return [];
+  const record = response as {
+    results?: unknown;
+    mutateOperationResponses?: unknown;
+  };
 
-  return results
-    .map((result) => {
-      if (!result || typeof result !== "object") return undefined;
-      const name = (result as { resourceName?: unknown }).resourceName;
-      return typeof name === "string" ? name : undefined;
-    })
-    .filter((name): name is string => Boolean(name));
+  const fromResult = (result: unknown): string | undefined => {
+    if (!result || typeof result !== "object") return undefined;
+    const name = (result as { resourceName?: unknown }).resourceName;
+    return typeof name === "string" ? name : undefined;
+  };
+
+  // Mutate de serviço específico (campaigns:mutate, campaignBudgets:mutate…).
+  if (Array.isArray(record.results) && record.results.length > 0) {
+    return record.results.map(fromResult).filter((name): name is string => Boolean(name));
+  }
+
+  // googleAds:mutate devolve mutateOperationResponses com um campo por tipo
+  // de operação (campaignResult, adGroupResult, campaignCriterionResult…).
+  if (Array.isArray(record.mutateOperationResponses)) {
+    return record.mutateOperationResponses
+      .map((operationResponse) => {
+        if (!operationResponse || typeof operationResponse !== "object") return undefined;
+        for (const value of Object.values(operationResponse)) {
+          const name = fromResult(value);
+          if (name) return name;
+        }
+        return undefined;
+      })
+      .filter((name): name is string => Boolean(name));
+  }
+
+  return [];
 }
 
 /**
