@@ -2,30 +2,64 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, Check, Paperclip, Trash2, Upload } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Paperclip,
+  Sparkles,
+  Trash2,
+  Upload,
+} from "lucide-react";
 
 /**
  * Envio do ativo final de um item do calendário. O arquivo fica no servidor e
  * o item recebe um `assetUrl` público — é o que a publicação via API baixa.
+ * Quando o formato é imagem, o painel também gera a arte on-brand sozinho.
  */
 export function AssetUploader({
   proposalId,
   itemId,
   assetUrl,
   accept,
+  canGenerateArt,
 }: {
   proposalId: string;
   itemId: string;
   assetUrl?: string;
   accept: string;
+  canGenerateArt?: boolean;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [uploading, setUploading] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
-  const busy = uploading || pending;
+  const busy = uploading || generating || pending;
+
+  async function generateArt() {
+    setError(null);
+    setWarning(null);
+    setGenerating(true);
+
+    try {
+      const response = await fetch(
+        `/api/proposals/${proposalId}/items/${itemId}/art`,
+        { method: "POST" },
+      );
+      const json = (await response.json()) as { error?: string; message?: string };
+      if (!response.ok) {
+        setError(json.message ?? "Falha ao gerar a arte.");
+        return;
+      }
+      startTransition(() => router.refresh());
+    } catch {
+      setError("Falha de rede ao gerar a arte.");
+    } finally {
+      setGenerating(false);
+    }
+  }
 
   async function send(file: File) {
     setError(null);
@@ -104,6 +138,17 @@ export function AssetUploader({
             >
               {assetUrl}
             </a>
+            {canGenerateArt ? (
+              <button
+                type="button"
+                onClick={generateArt}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" />
+                {generating ? "gerando…" : "nova arte"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
@@ -124,15 +169,28 @@ export function AssetUploader({
             </button>
           </>
         ) : (
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={busy}
-            className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
-          >
-            <Paperclip className="h-3 w-3" />
-            {uploading ? "enviando…" : "anexar mídia final"}
-          </button>
+          <>
+            {canGenerateArt ? (
+              <button
+                type="button"
+                onClick={generateArt}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-medium text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" />
+                {generating ? "gerando arte…" : "gerar arte"}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => inputRef.current?.click()}
+              disabled={busy}
+              className="inline-flex items-center gap-1 rounded border border-zinc-200 bg-white px-1.5 py-0.5 font-medium text-zinc-600 hover:bg-zinc-50 disabled:opacity-50"
+            >
+              <Paperclip className="h-3 w-3" />
+              {uploading ? "enviando…" : "anexar mídia final"}
+            </button>
+          </>
         )}
 
         <input

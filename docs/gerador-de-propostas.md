@@ -53,6 +53,24 @@ O ID é sequencial (`P-1045`, `P-1046`…) e a UTM usa o ID em minúsculas.
 Em **Propostas**, o painel “Gerar novo ciclo” escolhe foco e quantidade. Ao gerar, o
 app abre a proposta para revisão. Nada é publicado sem aprovação.
 
+## Arte da peça
+
+Cada item de imagem (feed, carrossel, stories) ganha um botão **gerar arte** no
+calendário. Ele renderiza um card 1080x1350 (feed/carrossel) ou 1080x1920
+(stories) com marca, pilar, gancho e CTA — sem foto de banco nem paisagem
+inventada —, grava no armazenamento de ativos e preenche o `assetUrl` do item.
+
+```http
+GET  /api/proposals/{id}/items/{itemId}/art   # prévia PNG, não salva
+POST /api/proposals/{id}/items/{itemId}/art   # gera, salva e anexa ao item
+```
+
+O render usa `next/og` (`ImageResponse`), então não há dependência nova. Reels e
+vídeos do TikTok continuam exigindo vídeo real: a arte cobre formatos de imagem.
+
+Trocar a arte é trocar o `assetUrl` (botão **nova arte**); remover o ativo apaga o
+arquivo do Blob. A publicação em si continua seguindo o fluxo de aprovação.
+
 ## Limites conhecidos
 
 - O banco é finito: depois de vários ciclos, alguns ângulos voltam (com gancho novo ou

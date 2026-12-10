@@ -138,6 +138,12 @@ export function OrganicPlanPanel({
                     proposalId={proposalId}
                     itemId={item.id}
                     assetUrl={item.assetUrl}
+                    canGenerateArt={
+                      item.platform === "instagram" &&
+                      (item.format === "feed" ||
+                        item.format === "carrossel" ||
+                        item.format === "stories")
+                    }
                     accept={
                       item.platform === "tiktok"
                         ? "video/mp4,video/quicktime"
