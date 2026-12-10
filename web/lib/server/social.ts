@@ -127,7 +127,7 @@ export function buildMetaAuthorizeUrl(state: string): string {
   if (!metaAppId() || !metaAppSecret()) {
     throw new SocialError(
       "NOT_CONFIGURED",
-      501,
+      503,
       "Meta não configurada. Defina META_APP_ID e META_APP_SECRET.",
     );
   }
@@ -146,7 +146,7 @@ export function buildTikTokAuthorizeUrl(state: string): string {
   if (!tiktokClientKey() || !tiktokClientSecret()) {
     throw new SocialError(
       "NOT_CONFIGURED",
-      501,
+      503,
       "TikTok não configurado. Defina TIKTOK_CLIENT_KEY e TIKTOK_CLIENT_SECRET.",
     );
   }
