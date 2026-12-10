@@ -1,5 +1,9 @@
 import { isPending } from "@/lib/format";
 import { policy, proposals as seedProposals } from "@/lib/mock-data";
+import {
+  generateContentProposal,
+  type ContentFocus,
+} from "./content-generator";
 import { executeProposal, getProposalExecutionMode } from "./execution";
 import { readStateText, writeStateText } from "./state-storage";
 import type { Proposal } from "@/lib/types";
@@ -55,6 +59,53 @@ export async function getProposalById(
 ): Promise<StoredProposal | undefined> {
   const state = await loadState();
   return state.proposals.find((proposal) => proposal.id === id);
+}
+
+export interface CreateContentProposalInput {
+  items?: number;
+  focus?: ContentFocus;
+}
+
+/**
+ * Cria um novo ciclo orgânico a partir do gerador editorial. A proposta entra
+ * como PENDING e passa pelo mesmo fluxo de aprovação/execução das demais.
+ */
+export async function createContentProposal(
+  input: CreateContentProposalInput = {},
+): Promise<StoredProposal> {
+  const state = await loadState();
+  const id = nextProposalId(state.proposals);
+  const existingHooks = state.proposals.flatMap((proposal) =>
+    (proposal.organic?.items ?? []).map((item) => item.hook),
+  );
+
+  const generated = generateContentProposal({
+    id,
+    items: input.items,
+    focus: input.focus,
+    existingHooks,
+    campaignCode: id.toLowerCase(),
+  });
+
+  const stored = toStoredProposal(generated, Date.now());
+  appendAudit(
+    stored,
+    "sistema",
+    "Proposta gerada",
+    `${generated.organic?.items.length ?? 0} peças · foco ${input.focus ?? "equilibrado"}`,
+  );
+
+  state.proposals.unshift(stored);
+  await persist(state);
+  return stored;
+}
+
+function nextProposalId(proposals: StoredProposal[]): string {
+  const max = proposals.reduce((acc, proposal) => {
+    const value = Number(proposal.id.replace(/\D/g, ""));
+    return Number.isFinite(value) ? Math.max(acc, value) : acc;
+  }, 1000);
+  return `P-${max + 1}`;
 }
 
 export async function listExecutions(): Promise<ExecutionRecord[]> {

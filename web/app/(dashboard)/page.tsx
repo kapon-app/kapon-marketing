@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { ArrowUpRight } from "lucide-react";
 import { InboxView } from "@/components/inbox-view";
+import { GenerateProposal } from "@/components/generate-proposal";
 import { brl, isPending } from "@/lib/format";
 import { briefing } from "@/lib/mock-data";
 import { listProposals } from "@/lib/server/store";
@@ -64,6 +65,8 @@ async function InboxContent() {
           </Link>
         </div>
       </div>
+
+      <GenerateProposal />
 
       <InboxView proposals={proposals} />
     </div>
