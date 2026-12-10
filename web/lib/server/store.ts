@@ -467,7 +467,12 @@ async function assertApprovable(
   proposal: StoredProposal,
   state: StoreState,
 ): Promise<void> {
-  if (proposal.status === "EXECUTION_FAILED") {
+  // Retry após falha e nova execução em outro modo (a chave de idempotência
+  // inclui o modo, então um dry-run aprovado pode virar execução live).
+  if (
+    proposal.status === "EXECUTION_FAILED" ||
+    proposal.status === "APPROVED"
+  ) {
     if (new Date(proposal.expiresAt).getTime() < Date.now()) {
       proposal.status = "EXPIRED";
       proposal.updatedAt = new Date().toISOString();
