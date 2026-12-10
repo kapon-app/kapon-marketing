@@ -79,17 +79,45 @@ export async function POST(request: Request, context: Params) {
 
     const asset = await saveAsset(file);
     const actor = new URL(request.url).searchParams.get("actor") ?? undefined;
-    const { proposal, previousUrl } = await setItemAssetUrl({
-      proposalId: id,
-      itemId,
-      assetUrl: asset.url,
-      actor,
-    });
+
+    // O estado é um JSON único no Blob: sob concorrência, uma escrita pode
+    // partir de uma cópia anterior e reverter a anterior. Confere no Blob e
+    // reaplica até a mudança ficar gravada.
+    let persisted: string | undefined;
+    let updated: OrganicContentItem | null = null;
+    let previousUrl: string | undefined;
+
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const result = await setItemAssetUrl({
+        proposalId: id,
+        itemId,
+        assetUrl: asset.url,
+        actor,
+      });
+      previousUrl = result.previousUrl;
+      updated =
+        result.proposal.organic?.items.find((content) => content.id === itemId) ?? null;
+
+      const check = await getProposalById(id);
+      persisted = check?.organic?.items.find((content) => content.id === itemId)?.assetUrl;
+      if (persisted === asset.url) break;
+    }
+
+    if (persisted !== asset.url) {
+      return json(
+        {
+          error: "STATE_CONFLICT",
+          message:
+            "A arte foi gerada, mas o estado não confirmou a gravação. Gere de novo.",
+        },
+        409,
+      );
+    }
 
     return json({
       asset,
       previousUrl: previousUrl ?? null,
-      item: proposal.organic?.items.find((content) => content.id === itemId) ?? null,
+      item: updated,
     });
   } catch (caught) {
     return failure(caught);

@@ -29,27 +29,6 @@ export function storageDriver(): "blob" | "file" {
 }
 
 let cachedBlobUrl: string | null = null;
-/**
- * Última versão gravada por este processo. O CDN do Vercel Blob pode devolver
- * uma cópia anterior por alguns segundos logo após um `put`, e isso fazia um
- * segundo POST ler estado velho e sobrescrever o primeiro. Enquanto o processo
- * estiver quente, a memória é a leitura mais nova.
- */
-let cachedStateText: string | null = null;
-let cachedStateAt = 0;
-const STATE_CACHE_MS = 2_000;
-
-/** Só a escrita recente deste processo tem prioridade sobre o Blob. */
-function freshStateCache(): string | null {
-  if (!cachedStateText) return null;
-  if (Date.now() - cachedStateAt > STATE_CACHE_MS) return null;
-  return cachedStateText;
-}
-
-function rememberStateText(json: string): void {
-  cachedStateText = json;
-  cachedStateAt = Date.now();
-}
 
 async function blobStateUrl(): Promise<string | null> {
   if (cachedBlobUrl) return cachedBlobUrl;
@@ -62,9 +41,6 @@ async function blobStateUrl(): Promise<string | null> {
 }
 
 export async function readStateText(): Promise<string | null> {
-  const fresh = freshStateCache();
-  if (fresh) return fresh;
-
   if (blobEnabled()) {
     const url = await blobStateUrl();
     if (!url) return null;
@@ -73,15 +49,11 @@ export async function readStateText(): Promise<string | null> {
       cache: "no-store",
     });
     if (!response.ok) return null;
-    const text = await response.text();
-    rememberStateText(text);
-    return text;
+    return response.text();
   }
 
   if (!existsSync(/* turbopackIgnore: true */ stateFile)) return null;
-  const text = readFileSync(/* turbopackIgnore: true */ stateFile, "utf8");
-  rememberStateText(text);
-  return text;
+  return readFileSync(/* turbopackIgnore: true */ stateFile, "utf8");
 }
 
 export async function writeStateText(json: string): Promise<void> {
@@ -94,7 +66,6 @@ export async function writeStateText(json: string): Promise<void> {
       contentType: "application/json",
     });
     cachedBlobUrl = blob.url;
-    rememberStateText(json);
     return;
   }
 
@@ -103,9 +74,7 @@ export async function writeStateText(json: string): Promise<void> {
       recursive: true,
     });
     writeFileSync(/* turbopackIgnore: true */ stateFile, json, "utf8");
-    rememberStateText(json);
   } catch {
     // Em ambiente read-only a demo segue em memória.
-    rememberStateText(json);
   }
 }
