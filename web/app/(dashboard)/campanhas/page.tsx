@@ -81,7 +81,23 @@ async function CampaignsContent() {
           {overview.customerName || "—"} · {overview.customerId} ·{" "}
           {campaignModeLabel(overview.mode)}
         </p>
+        {overview.testAccount ? (
+          <p className="mt-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 ring-1 ring-inset ring-amber-200">
+            Conta de teste
+          </p>
+        ) : null}
       </div>
+
+      {overview.testAccount ? (
+        <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-600">
+          <span className="font-semibold text-zinc-800">
+            Conta de teste do Google Ads.
+          </span>{" "}
+          Ela não veicula anúncios e não gera gasto. O acesso de produção foi
+          negado pelo Google (ticket 2-1458000042606), então o fluxo de
+          campanhas roda aqui de ponta a ponta e a conta real fica parada.
+        </div>
+      ) : null}
 
       {overview.error ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

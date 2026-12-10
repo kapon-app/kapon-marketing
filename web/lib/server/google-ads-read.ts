@@ -18,6 +18,9 @@ export interface CampaignOverview {
   customerId: string;
   customerName: string;
   currency: string;
+  /** Conta de teste do Google Ads: não veicula anúncios e não gasta. */
+  testAccount: boolean;
+  customerStatus: string;
   campaigns: CampaignSnapshot[];
   /** Motivo de a leitura não ter funcionado (sem credenciais, API fora etc.). */
   error?: string;
@@ -52,6 +55,8 @@ interface CustomerRow {
     id?: string;
     descriptiveName?: string;
     currencyCode?: string;
+    testAccount?: boolean;
+    status?: string;
   };
 }
 
@@ -71,6 +76,8 @@ export async function readCampaignOverview(): Promise<CampaignOverview> {
     customerId: config.customerId,
     customerName: "",
     currency: "BRL",
+    testAccount: false,
+    customerStatus: "",
   };
 
   if (config.mode === "simulate") {
@@ -93,7 +100,7 @@ export async function readCampaignOverview(): Promise<CampaignOverview> {
   try {
     const [customerRows, campaignRows, metricsRows, adGroupRows] = await Promise.all([
       queryGoogleAds<CustomerRow>(
-        "SELECT customer.id, customer.descriptive_name, customer.currency_code FROM customer LIMIT 1",
+        "SELECT customer.id, customer.descriptive_name, customer.currency_code, customer.test_account, customer.status FROM customer LIMIT 1",
       ),
       queryGoogleAds<CampaignRow>(
         "SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign_budget.amount_micros FROM campaign WHERE campaign.status != 'REMOVED' ORDER BY campaign.name",
@@ -157,6 +164,8 @@ export async function readCampaignOverview(): Promise<CampaignOverview> {
       ...base,
       customerName: customer?.descriptiveName ?? "",
       currency: customer?.currencyCode ?? "BRL",
+      testAccount: customer?.testAccount === true,
+      customerStatus: customer?.status ?? "",
       campaigns,
     };
   } catch (error) {

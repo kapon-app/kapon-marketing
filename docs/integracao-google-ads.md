@@ -4,9 +4,11 @@ Documento da camada de execução do protótipo. Explica como a aprovação de u
 uma execução, como o adaptador Google Ads funciona e o que falta para operar de verdade.
 
 > **Estado atual em produção:** `GOOGLE_ADS_MODE=live` apontando para a conta de teste
-> `742-637-2697` (MCC `309-023-2805`). A conta real `133-198-9909` continua bloqueada por
-> `CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION` até o Explorer access ser aprovado. Campanhas
-> criadas nascem `PAUSED`, então o modo live não gera gasto.
+> `742-637-2697` (MCC `309-023-2805`). O Google **negou o Explorer Access** do projeto
+> (ticket `2-1458000042606`, 10/12/2026): o projeto não atende aos critérios de acesso
+> direto a contas de produção. O Test Access continua ativo, então a conta real
+> `133-198-9909` fica sem chamadas de API. Campanhas criadas nascem `PAUSED` e a conta de
+> teste não veicula, então o modo live não gera gasto.
 
 ---
 
@@ -89,8 +91,8 @@ Ao criar campanha, o adaptador:
 1. Habilite a **Google Ads API** no projeto.
 2. Habilite a API concede **Test access** (só contas de teste).
 3. Para operar a conta real, aplique para **Explorer access** em
-   `console.cloud.google.com/google/ads-apis/overview` (revisão automática, até
-   2.880 operações/dia em produção).
+   `console.cloud.google.com/google/ads-apis/overview`. **Negado em 10/12/2026**
+   (ticket `2-1458000042606`); sem esse nível, só contas de teste respondem.
 4. Use o mesmo projeto ao gerar o OAuth client/refresh token.
 
 ### Gerar o refresh token
@@ -144,9 +146,18 @@ Configuração usada na validação de 10/12/2026:
 | Idioma | `languageConstants/1014` |
 
 O `validate` da proposta P-1042 passou com **11 mutações** em um único
-`googleAds:mutate` (`DRY_RUN_PASSED`). A conta de produção `133-198-9909` continua
-bloqueada até o projeto obter **Explorer** (a inscrição foi recusada duas vezes; o
-console oferece nova inscrição).
+`googleAds:mutate` (`DRY_RUN_PASSED`). A execução `live` criou a campanha
+`Prado · Search · Turismo` (`24625745500`, `PAUSED`) com 4 grupos, 10 palavras-chave e
+4 anúncios na conta de teste.
+
+**Acesso de produção: negado.** Em 10/12/2026 o Google recusou o Explorer Access
+(ticket `2-1458000042606`) por elegibilidade do projeto. Não há caminho de recurso
+previsto; o projeto permanece em **Test**, que só opera contas de teste. Consequências:
+
+- a conta real `133-198-9909` não recebe leitura nem escrita via API;
+- o copiloto de campanhas fica restrito ao ambiente de teste, sem veiculação;
+- o foco da fase 1 passa a ser o orgânico (Instagram/TikTok) até existir outra via
+  aprovada de acesso (por exemplo, um projeto Cloud elegível ou operação manual na conta).
 
 ---
 

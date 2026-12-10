@@ -7,6 +7,7 @@ import {
   Camera,
   CheckCircle2,
   Link2,
+  Megaphone,
   Music2,
   ShieldCheck,
 } from "lucide-react";
@@ -21,6 +22,7 @@ import {
   toConnectionSummary,
 } from "@/lib/server/social";
 import { storageDriver } from "@/lib/server/state-storage";
+import { campaignModeLabel, readCampaignOverview } from "@/lib/server/google-ads-read";
 import { listSocialConnections } from "@/lib/server/store";
 
 export default function ConnectionsPage({
@@ -86,6 +88,21 @@ async function ConnectionsContent({
   const status = socialStatus();
   const connections = (await listSocialConnections()).map(toConnectionSummary);
   const mode = modeCopy(status.mode);
+  const ads = await readCampaignOverview();
+  const adsBadge = ads.testAccount
+    ? {
+        label: "conta de teste",
+        tone: "bg-amber-50 text-amber-800 ring-amber-200",
+      }
+    : ads.error
+      ? {
+          label: ads.mode === "simulate" ? "não configurado" : "indisponível",
+          tone:
+            ads.mode === "simulate"
+              ? "bg-zinc-100 text-zinc-600 ring-zinc-200"
+              : "bg-rose-50 text-rose-700 ring-rose-200",
+        }
+      : { label: "conta real", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
 
   const infra = {
     storage: storageDriver(),
@@ -333,6 +350,61 @@ async function ConnectionsContent({
           );
         })}
       </div>
+
+      <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+            <Megaphone className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-zinc-900">Google Ads</p>
+            <p className="text-[11px] text-zinc-500">Search · leitura e execução de campanhas</p>
+          </div>
+          <span
+            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset ${adsBadge.tone}`}
+          >
+            {adsBadge.label}
+          </span>
+        </div>
+
+        <dl className="mt-4 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
+          <div className="rounded-lg bg-zinc-50 px-2.5 py-2">
+            <dt className="text-zinc-500">Conta</dt>
+            <dd className="text-zinc-700">
+              {ads.customerName || "—"} · {ads.customerId}
+            </dd>
+          </div>
+          <div className="rounded-lg bg-zinc-50 px-2.5 py-2">
+            <dt className="text-zinc-500">Modo</dt>
+            <dd className="text-zinc-700">
+              {campaignModeLabel(ads.mode)}
+              {ads.customerStatus ? ` · ${ads.customerStatus}` : ""}
+            </dd>
+          </div>
+        </dl>
+
+        {ads.testAccount ? (
+          <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+            Conta de teste: não veicula anúncios e não gasta. O Google negou o
+            Explorer Access do projeto (ticket 2-1458000042606); a conta de
+            produção 133-198-9909 segue bloqueada.
+          </div>
+        ) : null}
+
+        {ads.error && ads.mode !== "simulate" ? (
+          <p className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-relaxed text-rose-800">
+            {ads.error}
+          </p>
+        ) : null}
+
+        <Link
+          href="/campanhas"
+          className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-700 transition-colors hover:text-zinc-900"
+        >
+          Ver campanhas
+          <ArrowUpRight className="h-3.5 w-3.5" />
+        </Link>
+      </section>
 
       <section className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
         <h2 className="text-sm font-semibold text-zinc-900">
