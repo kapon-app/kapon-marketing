@@ -55,7 +55,7 @@ transfer), não “por curiosidade” no feed.
 - **Colab** com pousada/passeador/restaurante: o post aparece nos dois perfis e alcança o
   público que já confia no negócio.
 - **Destaques**: Prado, Passeios, Onde comer, Como usar o app.
-- **Bio**: uma promessa + um link (`kapon.com.br/baixar`), com CTA “baixe e veja o mapa”.
+- **Bio**: uma promessa + um link (`kapon.com.br/#baixar`), com CTA “baixe e veja o mapa”.
 - Hashtags locais: `#pradobahia #costadodescobrimento #corumbau #cumuruxatiba #barradocahy #portoseguro #bahia`.
 
 Pilares de conteúdo (rotacionar):

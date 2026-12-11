@@ -245,7 +245,10 @@ const SLOTS: Array<{ format: OrganicFormat; weekday: number; hour: number }> = [
 
 const WEEKDAYS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
-const LINK_BASE = "https://www.kapon.com.br/baixar";
+// A seção de download é uma âncora na home. `/baixar` responde 404 no site, e
+// a UTM precisa vir antes do `#` para chegar ao servidor.
+const LINK_BASE = "https://www.kapon.com.br/";
+const LINK_ANCHOR = "baixar";
 
 const STOPWORDS = new Set([
   "de",
@@ -328,7 +331,7 @@ function buildLink(campaignCode: string): string {
     utm_medium: "organic",
     utm_campaign: campaignCode,
   });
-  return `${LINK_BASE}?${params}`;
+  return `${LINK_BASE}?${params}#${LINK_ANCHOR}`;
 }
 
 function pickAngle(
