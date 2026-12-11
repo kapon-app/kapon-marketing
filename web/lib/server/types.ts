@@ -52,6 +52,13 @@ export interface ExecutionRecord {
   operations: ExecutionOperation[];
   checks: DryRunCheck[];
   externalIds: string[];
+  /** Posts publicados por API nesta execução (link real + item do calendário). */
+  published?: Array<{
+    itemId: string;
+    platform: OrganicPlatform;
+    postUrl: string;
+    externalId: string;
+  }>;
   startedAt: string;
   finishedAt: string;
   error?: string;

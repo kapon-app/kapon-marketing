@@ -128,7 +128,11 @@ async function ProposalContent({
               title="Calendário de conteúdo"
               hint={`${proposal.organic.items.length} itens · ${proposal.organic.cadence}`}
             >
-              <OrganicPlanPanel plan={proposal.organic} proposalId={proposal.id} />
+              <OrganicPlanPanel
+                plan={proposal.organic}
+                proposalId={proposal.id}
+                publications={publications}
+              />
             </Section>
           )}
 

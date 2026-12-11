@@ -480,6 +480,36 @@ async function decideProposalUnlocked(
         : "EXECUTED";
   proposal.updatedAt = new Date().toISOString();
 
+  // Posts publicados por API viram registro de publicação: o link real passa a
+  // aparecer no calendário, na auditoria e na distribuição.
+  for (const entry of execution.published ?? []) {
+    const exists = state.publications.some(
+      (publication) =>
+        publication.proposalId === proposal.id &&
+        publication.itemId === entry.itemId,
+    );
+    if (exists) continue;
+
+    state.publications.unshift({
+      id: `pub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+      proposalId: proposal.id,
+      proposalVersion: proposal.version,
+      itemId: entry.itemId,
+      platform: entry.platform,
+      postUrl: entry.postUrl,
+      publishedAt: execution.finishedAt,
+      recordedAt: execution.finishedAt,
+      actor: "executor",
+      note: `Publicação via API · ${execution.id}`,
+    });
+    appendAudit(
+      proposal,
+      "executor",
+      "Publicação registrada",
+      `${entry.itemId} · ${entry.platform} · ${entry.postUrl}`,
+    );
+  }
+
   await persist(state);
   return { proposal, execution };
 }

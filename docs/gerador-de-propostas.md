@@ -71,6 +71,21 @@ vídeos do TikTok continuam exigindo vídeo real: a arte cobre formatos de image
 Trocar a arte é trocar o `assetUrl` (botão **nova arte**); remover o ativo apaga o
 arquivo do Blob. A publicação em si continua seguindo o fluxo de aprovação.
 
+## Distribuição
+
+Publicar é metade do trabalho. Cada item publicado ganha, no calendário, um kit
+com **ver post**, **WhatsApp** (legenda + link prontos) e **copiar legenda**.
+
+A publicação via API agora é registrada sozinha: a execução devolve item e URL, e
+o store grava um `ContentPublication`, então o link aparece no calendário, na
+auditoria e no relatório. Publicações manuais continuam pelo botão de registro.
+
+O que ainda é manual, porque a API não permite:
+
+- colocar o link na bio do perfil (hoje aponta para `kapon.com.br`);
+- story com sticker de link;
+- compartilhar em status e grupos de WhatsApp.
+
 ## Limites conhecidos
 
 - O banco é finito: depois de vários ciclos, alguns ângulos voltam (com gancho novo ou

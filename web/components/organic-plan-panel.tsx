@@ -20,7 +20,9 @@ import {
   organicPlatformLabel,
 } from "@/lib/format";
 import type { OrganicPlan, OrganicPlatform } from "@/lib/types";
+import type { ContentPublication } from "@/lib/server/types";
 import { AssetUploader } from "./asset-uploader";
+import { ShareKit } from "./share-kit";
 
 const platformIcon = {
   instagram: Camera,
@@ -36,9 +38,11 @@ const platformIcon = {
 export function OrganicPlanPanel({
   plan,
   proposalId,
+  publications,
 }: {
   plan: OrganicPlan;
   proposalId?: string;
+  publications?: ContentPublication[];
 }) {
   return (
     <div className="space-y-3">
@@ -64,6 +68,7 @@ export function OrganicPlanPanel({
       <ol className="space-y-2">
         {plan.items.map((item) => {
           const Icon = platformIcon[item.platform as OrganicPlatform];
+          const publication = publications?.find((p) => p.itemId === item.id);
           return (
             <li
               key={item.id}
@@ -133,7 +138,11 @@ export function OrganicPlanPanel({
                   </span>
                 </div>
 
-                {proposalId ? (
+                {publication ? (
+                  <ShareKit postUrl={publication.postUrl} caption={item.caption} />
+                ) : null}
+
+                {proposalId && !publication ? (
                   <AssetUploader
                     proposalId={proposalId}
                     itemId={item.id}

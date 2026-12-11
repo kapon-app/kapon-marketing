@@ -228,6 +228,7 @@ async function executeOrganicProposal(
     extraChecks: DryRunCheck[],
     externalIds: string[],
     error?: string,
+    published?: ExecutionRecord["published"],
   ): ExecutionRecord => ({
     id: createExecutionId(),
     proposalId: proposal.id,
@@ -237,6 +238,7 @@ async function executeOrganicProposal(
     operations,
     checks: [...baseChecks, ...extraChecks],
     externalIds,
+    published,
     startedAt,
     finishedAt: new Date().toISOString(),
     error,
@@ -295,6 +297,7 @@ async function executeOrganicProposal(
   // live: publica cada item pela API da plataforma conectada.
   const publishedIds: string[] = [];
   const publishChecks: DryRunCheck[] = [];
+  const published: NonNullable<ExecutionRecord["published"]> = [];
 
   for (const item of items) {
     const platform = item.platform === "facebook" ? "instagram" : item.platform;
@@ -338,6 +341,14 @@ async function executeOrganicProposal(
     try {
       const result = await publishOrganicItem(connection, item);
       publishedIds.push(result.externalId);
+      if (result.url) {
+        published.push({
+          itemId: item.id,
+          platform: item.platform,
+          postUrl: result.url,
+          externalId: result.externalId,
+        });
+      }
       publishChecks.push({
         key: `publish-${item.id}`,
         label: `Publicação · ${item.id}`,
@@ -365,10 +376,11 @@ async function executeOrganicProposal(
       publishChecks,
       publishedIds,
       failures.map((check) => check.detail ?? check.label).join(" · "),
+      published,
     );
   }
 
-  return finish("EXECUTED", publishChecks, publishedIds);
+  return finish("EXECUTED", publishChecks, publishedIds, undefined, published);
 }
 
 function runDryRunChecks(
