@@ -338,6 +338,10 @@ function pickAngle(
   recentPillars: OrganicPillar[],
 ): Angle {
   const candidates = ANGLES.filter((angle) => angle.format === format);
+  // Ângulo já usado no ciclo (ou em ciclo anterior) só volta se o formato
+  // tiver esgotado: melhor repetir do que entregar peça sem candidato.
+  const fresh = candidates.filter((angle) => !used.has(angle.id));
+  const pool = fresh.length > 0 ? fresh : candidates;
   const focusPillar = focus === "equilibrado" ? null : FOCUS_PILLAR[focus];
   const lastPillar = recentPillars.at(-1);
 
@@ -350,7 +354,7 @@ function pickAngle(
     return value;
   };
 
-  return [...candidates].sort((a, b) => score(b) - score(a))[0] ?? ANGLES[0];
+  return [...pool].sort((a, b) => score(b) - score(a))[0] ?? ANGLES[0];
 }
 
 function buildItems(

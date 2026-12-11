@@ -7,14 +7,17 @@ import path from "node:path";
  *
  * Dois drivers, escolhidos por variável de ambiente:
  *
- * - **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) — obrigatório em serverless, onde
- *   não existe disco persistente. O JSON fica em `state/kapon-state.json` no
- *   store público; a URL é descoberta com `list` e memorizada no processo.
+ * - **Vercel Blob** (`BLOB_READ_WRITE_TOKEN`) — obrigatório em serverless. Cada
+ *   gravação cria um arquivo novo e imutável (`state/kapon-state-<data>.json`);
+ *   a leitura pega o mais recente pelo `list`. Sobrescrever o mesmo caminho não
+ *   serve: o CDN do Blob responde `max-age=2592000`, então leituras voltariam
+ *   versões antigas por dias.
  * - **Arquivo local** (padrão) — `.data/kapon-state.json`, usado em dev e em
  *   qualquer host com disco.
  */
 
-const BLOB_STATE_PATH = "state/kapon-state.json";
+const STATE_PREFIX = "state/kapon-state";
+const STATE_KEEP = 5;
 
 export const stateFile =
   process.env.KAPON_STATE_FILE?.trim() ||
@@ -28,26 +31,31 @@ export function storageDriver(): "blob" | "file" {
   return blobEnabled() ? "blob" : "file";
 }
 
-let cachedBlobUrl: string | null = null;
-
-async function blobStateUrl(): Promise<string | null> {
-  if (cachedBlobUrl) return cachedBlobUrl;
-
+async function latestStateUrl(): Promise<string | null> {
   const { list } = await import("@vercel/blob");
-  const { blobs } = await list({ prefix: BLOB_STATE_PATH, limit: 10 });
-  const found = blobs.find((blob) => blob.pathname === BLOB_STATE_PATH);
-  cachedBlobUrl = found?.url ?? null;
-  return cachedBlobUrl;
+  const { blobs } = await list({ prefix: STATE_PREFIX, limit: 100 });
+  const candidates = blobs.filter((blob) => blob.pathname.endsWith(".json"));
+  if (candidates.length === 0) return null;
+
+  const ordered = [...candidates].sort(
+    (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime(),
+  );
+  if (ordered.length > STATE_KEEP) {
+    const { del } = await import("@vercel/blob");
+    for (const old of ordered.slice(STATE_KEEP)) {
+      await del(old.url).catch(() => undefined);
+    }
+  }
+  return ordered[0].url;
 }
 
 export async function readStateText(): Promise<string | null> {
   if (blobEnabled()) {
-    const url = await blobStateUrl();
+    const url = await latestStateUrl();
     if (!url) return null;
 
-    const response = await fetch(`${url}?ts=${Date.now()}`, {
-      cache: "no-store",
-    });
+    // URL única por versão: o CDN não tem como devolver uma cópia anterior.
+    const response = await fetch(url, { cache: "no-store" });
     // Falha de leitura NÃO é "estado vazio": quem chama precisa saber a
     // diferença para não semear por cima do estado real.
     if (!response.ok) {
@@ -63,13 +71,14 @@ export async function readStateText(): Promise<string | null> {
 export async function writeStateText(json: string): Promise<void> {
   if (blobEnabled()) {
     const { put } = await import("@vercel/blob");
-    const blob = await put(BLOB_STATE_PATH, json, {
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+    const suffix = Math.random().toString(36).slice(2, 8);
+    await put(`${STATE_PREFIX}-${stamp}-${suffix}.json`, json, {
       access: "public",
       addRandomSuffix: false,
-      allowOverwrite: true,
+      allowOverwrite: false,
       contentType: "application/json",
     });
-    cachedBlobUrl = blob.url;
     return;
   }
 
@@ -86,13 +95,16 @@ export async function writeStateText(json: string): Promise<void> {
 /**
  * Exclusão mútua das mutações de estado.
  *
- * O estado é um JSON único e cada mutação faz ler → alterar → gravar. Duas
- * mutações próximas (um lote de ativos, por exemplo) podem partir da mesma
- * cópia e a última gravação apaga a anterior. No Blob, o lock é um arquivo
- * criado com `allowOverwrite: false`: criar é atômico e falha se já existe.
- * Em disco local, uma fila no processo resolve.
+ * Cada mutação faz ler → alterar → gravar. Duas mutações próximas (um lote de
+ * ativos, por exemplo) podem partir da mesma cópia e a última gravação apaga a
+ * anterior. No Blob, o lock é um arquivo criado com `allowOverwrite: false`:
+ * criar é atômico e falha se já existe. Em disco local, uma fila no processo
+ * resolve.
+ *
+ * O caminho do lock fica fora de `state/kapon-state` para não ser confundido
+ * com uma versão do estado.
  */
-const LOCK_PATH = "state/kapon-state.lock";
+const LOCK_PATH = "state/locks/state.lock";
 const LOCK_TTL_MS = 120_000;
 const LOCK_DEADLINE_MS = 15_000;
 
